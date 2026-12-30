@@ -29,6 +29,9 @@ func (LLamaCPP) Parse(body string) (metrics.Snapshot, error) {
 		{"tokens_predicted_total", regexp.MustCompile(`(?:llamacpp:)?tokens_predicted_total(?:\{[^}]*\})?\s+([\d.eE+-]+)`), func(s *metrics.Snapshot, v float64) { s.GenTokensTotal = v }},
 		{"requests_processing", regexp.MustCompile(`(?:llamacpp:)?requests_processing(?:\{[^}]*\})?\s+([\d.eE+-]+)`), func(s *metrics.Snapshot, v float64) { s.RunningReqs = v }},
 		{"requests_deferred", regexp.MustCompile(`(?:llamacpp:)?requests_deferred(?:\{[^}]*\})?\s+([\d.eE+-]+)`), func(s *metrics.Snapshot, v float64) { s.WaitingReqs = v }},
+		{"spec_decode_num_drafts_total", regexp.MustCompile(`(?:llamacpp:)?spec_decode_num_drafts_total(?:\{[^}]*\})?\s+([\d.eE+-]+)`), func(s *metrics.Snapshot, v float64) { s.SpecDraftsTotal = v }},
+		{"spec_decode_num_draft_tokens_total", regexp.MustCompile(`(?:llamacpp:)?spec_decode_num_draft_tokens_total(?:\{[^}]*\})?\s+([\d.eE+-]+)`), func(s *metrics.Snapshot, v float64) { s.SpecDraftToksTotal = v }},
+		{"spec_decode_num_accepted_tokens_total", regexp.MustCompile(`(?:llamacpp:)?spec_decode_num_accepted_tokens_total(?:\{[^}]*\})?\s+([\d.eE+-]+)`), func(s *metrics.Snapshot, v float64) { s.SpecAcceptedTotal = v }},
 	}
 
 	for _, rule := range rules {

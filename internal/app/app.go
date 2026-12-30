@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"os/exec"
 	"sort"
 	"strings"
@@ -28,6 +29,8 @@ const rateAvgWindow = 5 * time.Second
 // sustained "tok/s" far above what the channel sustains.
 const prefillSmoothWindow = 15 * time.Second
 
+var errMetricsOff = errors.New("metrics endpoint is off")
+
 type App struct {
 	cfg     *config.Config
 	fetcher *fetcher.Fetcher
@@ -51,6 +54,10 @@ type App struct {
 	startAt     time.Time
 	resolvedURL string
 	gpuName     string
+
+	// llama.cpp: live token counts from /slots
+	slots     backend.SlotTracker
+	slotsOnly bool // /metrics is off, /slots answers
 
 	// Last valid instantaneous TTFT/TPOT (held across ticks that have no new data)
 	lastInstTTFT float64
@@ -127,7 +134,11 @@ func (a *App) doFetch(ctx context.Context) {
 	if a.resolvedURL != "" {
 		url = a.resolvedURL
 	}
-	body, httpErr := a.fetcher.Fetch(httpCtx, url)
+	var body string
+	httpErr := errMetricsOff
+	if !a.slotsOnly {
+		body, httpErr = a.fetcher.Fetch(httpCtx, url)
+	}
 
 	if a.cfg.Backend != "auto" && a.backend == nil {
 		a.backend = backend.ByName(a.cfg.Backend)
@@ -135,6 +146,7 @@ func (a *App) doFetch(ctx context.Context) {
 	if httpErr != nil && a.resolvedURL == "" && a.cfg.Probeable() {
 		if pbody, ok := a.probeAlternates(httpCtx); ok {
 			body, httpErr = pbody, nil
+			url = a.resolvedURL
 		}
 	}
 	if a.backend == nil && httpErr == nil {
@@ -148,6 +160,9 @@ func (a *App) doFetch(ctx context.Context) {
 		if err != nil {
 			log.Printf("parse metrics: %v", err)
 		}
+	}
+	if _, ok := a.backend.(*backend.LLamaCPP); ok {
+		a.slotsOnly = a.applySlots(httpCtx, url, &snap, httpErr == nil) && httpErr != nil
 	}
 	snap.Timestamp = time.Now()
 
@@ -291,6 +306,25 @@ func (a *App) doFetch(ctx context.Context) {
 		UtilHist: a.utilHist.ValuesInto(),
 		KVHist:   a.kvHist.ValuesInto(),
 	})
+}
+
+// applySlots adds the requests still running on a llama-server to snap and
+// reports whether /slots answered. llama-server serves /slots by default, but
+// /metrics only with --metrics.
+func (a *App) applySlots(ctx context.Context, metricsURL string, snap *metrics.Snapshot, hasMetrics bool) bool {
+	url, ok := backend.SlotsURL(metricsURL)
+	if !ok {
+		return false
+	}
+	body, err := a.fetcher.Probe(ctx, url)
+	if err != nil {
+		return false
+	}
+	if err := a.slots.Apply(snap, body, hasMetrics); err != nil {
+		log.Printf("%v", err)
+		return false
+	}
+	return true
 }
 
 // serverProcessStart returns the oldest local host process that serves an LLM

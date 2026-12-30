@@ -40,7 +40,7 @@ llmtop --url http://ollama:11434/api/ps  # Custom metrics URL
 
 `q` or `Ctrl+C` to quit.
 
-> **llama.cpp users**: Pass `--metrics 1` to `llama-server` to enable the `/metrics` endpoint.
+> **llama.cpp users**: Pass `--metrics` to `llama-server` to enable the `/metrics` endpoint. Live decode speed comes from `/slots`, which is on by default. Without `/metrics`, use `--backend llamacpp` to show decode speed and running requests from `/slots` alone.
 
 ## Backends
 
