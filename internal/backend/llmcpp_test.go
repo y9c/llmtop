@@ -13,6 +13,9 @@ llamacpp:prompt_tokens_seconds 200.0
 llamacpp:predicted_tokens_seconds 200.0
 llamacpp:requests_processing 2
 llamacpp:requests_deferred 1
+llamacpp:spec_decode_num_drafts_total 40
+llamacpp:spec_decode_num_draft_tokens_total 80
+llamacpp:spec_decode_num_accepted_tokens_total 60
 `
 
 func TestLLamaCPPName(t *testing.T) {
@@ -50,5 +53,8 @@ func TestLLamaCPPParse(t *testing.T) {
 	}
 	if s.WaitingReqs != 1 {
 		t.Fatalf("WaitingReqs: want 1, got %v", s.WaitingReqs)
+	}
+	if s.SpecDraftsTotal != 40 || s.SpecDraftToksTotal != 80 || s.SpecAcceptedTotal != 60 {
+		t.Fatalf("speculative counters: got %v, %v, %v", s.SpecDraftsTotal, s.SpecDraftToksTotal, s.SpecAcceptedTotal)
 	}
 }
